@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Land Subdivision CAD & Survey Tool — Plot A</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --border: #d8dee9;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --success: #059669;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .container {
+      max-width: 1140px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 18px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .title-group p {
+      margin: 2px 0 0;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .controls-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    select, input[type="number"] {
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.88rem;
+      background: #fff;
+      color: var(--text);
+    }
+
+    button {
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    button:hover {
+      background: #f1f5f9;
+    }
+
+    button.primary {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    button.primary:hover {
+      background: var(--primary-hover);
+    }
+
+    button.danger {
+      background: #fef2f2;
+      color: var(--danger);
+      border-color: #fecaca;
+    }
+
+    button.danger:hover {
+      background: #fee2e2;
+    }
+
+    /* Top Legend / Plot Measurements */
+    .legend-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 10px;
+    }
+
+    .legend-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #fafbfc;
+    }
+
+    .swatch {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      flex-shrink: 0;
+      border: 1px solid rgba(0, 0, 0, 0.2);
+    }
+
+    .legend-info {
+      font-size: 0.84rem;
+      line-height: 1.35;
+    }
+
+    .legend-info strong {
+      display: block;
+      font-size: 0.9rem;
+    }
+
+    /* Canvas */
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 540px;
+      cursor: crosshair;
+    }
+
+    .canvas-hint {
+      position: absolute;
+      bottom: 10px;
+      right: 12px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.76rem;
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    /* Bottom Panels */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 850px) {
+      .bottom-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .section-header h2 {
+      margin: 0;
+      font-size: 0.98rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 7px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+    }
+
+    .cut-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      margin-bottom: 8px;
+      background: #fafbfc;
+      font-size: 0.85rem;
+    }
+
+    .cut-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .cut-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- TOP PANEL: Master Units & Plot Measurements Legend -->
+  <div class="panel">
+    <div class="top-bar">
+      <div class="title-group">
+        <h1>Plot A — 2D Land Subdivision & Survey CAD</h1>
+        <p>Total Area: <strong id="totalAreaReadout">4,597.00 sq ft | 427.08 m² | 10.55 Cents</strong></p>
+      </div>
+      <div class="controls-right">
+        <label for="unitSelect" style="font-size:0.85rem;font-weight:600;">Master Unit:</label>
+        <select id="unitSelect">
+          <option value="ft" selected>Feet (ft)</option>
+          <option value="m">Meters (m)</option>
+        </select>
+        <button id="resetBtn">Reset Plot A</button>
+      </div>
+    </div>
+
+    <div class="legend-grid" id="legendGrid"></div>
+  </div>
+
+  <!-- CENTER CANVAS -->
+  <div class="canvas-wrap">
+    <canvas id="cadCanvas"></canvas>
+    <div class="canvas-hint">Drag corners to reshape • Drag cut-line handles along edges</div>
+  </div>
+
+  <!-- BOTTOM PANEL: Cut-Lines Controls & Configurable Boundaries -->
+  <div class="bottom-grid">
+
+    <!-- Cut-Line Controls -->
+    <div class="panel">
+      <div class="section-header">
+        <h2>Subdivision Cut-Lines</h2>
+        <button class="primary" id="addCutBtn">+ Add Cut-Line</button>
+      </div>
+      <div id="cutList">
+        <p style="color:var(--muted);font-size:0.84rem;margin:6px 0;">
+          No cut-lines active. Click <strong>+ Add Cut-Line</strong> to split the plot.
+        </p>
+      </div>
+    </div>
+
+    <!-- Configurable Outer Boundaries -->
+    <div class="panel">
+      <div class="section-header">
+        <h2>Outer Boundaries (<span id="sideCount">6</span> Sides)</h2>
+        <button class="primary" id="addBoundaryBtn">+ Add Boundary</button>
+      </div>
+      <div style="max-height:260px;overflow-y:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Edge</th>
+              <th>Length (<span class="unit-label">ft</span>)</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="boundaryTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+(() => {
+  const FT_TO_M = 0.3048;
+  const SQFT_TO_SQM = 0.09290304;
+  const SQFT_PER_CENT = 435.6;
+
+  // Initial Plot A 6-sided coordinates in Feet (Area = 4597.00 sq ft)
+  const INITIAL_VERTICES = [
+    { x: 0.00,  y: 0.00 },
+    { x: 77.75, y: 0.00 },
+    { x: 74.32, y: 62.91 },
+    { x: 67.02, y: 68.59 },
+    { x: -8.90, y: 43.37 },
+    { x: -3.44, y: 27.54 }
+  ];
+
+  const CUT_COLORS = ["#dc2626", "#2563eb", "#059669", "#d97706", "#7c3aed", "#db2777"];
+  const PLOT_FILLS = [
+    "rgba(59, 130, 246, 0.12)",
+    "rgba(16, 185, 129, 0.12)",
+    "rgba(245, 158, 11, 0.14)",
+    "rgba(139, 92, 246, 0.12)",
+    "rgba(236, 72, 153, 0.12)",
+    "rgba(20, 184, 166, 0.12)"
+  ];
+
+  let vertices = JSON.parse(JSON.stringify(INITIAL_VERTICES));
+  // Cut lines defined by two boundary attachments: { id, color, p1: { edge, t }, p2: { edge, t } }
+  let cutLines = [];
+  let nextCutId = 1;
+  let unit = "ft";
+
+  const canvas = document.getElementById("cadCanvas");
+  const ctx = canvas.getContext("2d");
+  const unitSelect = document.getElementById("unitSelect");
+  const legendGrid = document.getElementById("legendGrid");
+  const cutList = document.getElementById("cutList");
+  const boundaryTableBody = document.getElementById("boundaryTableBody");
+  const sideCount = document.getElementById("sideCount");
+  const totalAreaReadout = document.getElementById("totalAreaReadout");
+
+  let view = { scale: 5, offsetX: 150, offsetY: 450 };
+  let dragging = null; // { type: 'vertex', index } | { type: 'cut', cutId, end: 'p1'|'p2' }
+
+  // Geometry Helpers
+  const dist = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
+
+  function polygonArea(pts) {
+    let area = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const j = (i + 1) % pts.length;
+      area += pts[i].x * pts[j].y - pts[j].x * pts[i].y;
+    }
+    return Math.abs(area) / 2;
+  }
+
+  function formatLen(ftVal) {
+    const val = unit === "ft" ? ftVal : ftVal * FT_TO_M;
+    return `${val.toFixed(2)} ${unit}`;
+  }
+
+  function getPointOnEdge(edgeIdx, t) {
+    const n = vertices.length;
+    const a = vertices[edgeIdx % n];
+    const b = vertices[(edgeIdx + 1) % n];
+    return {
+      x: a.x + (b.x - a.x) * t,
+      y: a.y + (b.y - a.y) * t
+    };
+  }
+
+  function projectToPerimeter(worldPt) {
+    let best = { edge: 0, t: 0.5, d: Infinity };
+    const n = vertices.length;
+    for (let i = 0; i < n; i++) {
+      const a = vertices[i];
+      const b = vertices[(i + 1) % n];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const lenSq = dx * dx + dy * dy || 1;
+      let t = ((worldPt.x - a.x) * dx + (worldPt.y - a.y) * dy) / lenSq;
+      t = Math.max(0.02, Math.min(0.98, t));
+      const px = a.x + t * dx;
+      const py = a.y + t * dy;
+      const d = Math.hypot(worldPt.x - px, worldPt.y - py);
+                if (d < best.d) {
+                    best = { edge: i, t, d };
+                }
+            }
+            return { edge: best.edge, t: best.t };
+        }
+        
+        // Split polygon by a single chord segment (A -> B)
+        function splitPolygonByChord(poly, pA, pB) {
+            const intersections = [];
+            for (let i = 0; i < poly.length; i++) {
+                const c = poly[i];
+                const d = poly[(i + 1) % poly.length];
+                const hit = segmentIntersection(pA, pB, c, d);
+                if (hit) {
+                    intersections.push({ edge: i, pt: hit.pt, t: hit.t });
+                }
+            }
+            if (intersections.length < 2) return [poly];
+            // Pick two furthest intersections
+            intersections.sort((a, b) => a.edge - b.edge || a.t - b.t);
+            const i1 = intersections[0];
+            const i2 = intersections[intersections.length - 1];
+            const poly1 = [i1.pt];
+            for (let i = (i1.edge + 1) % poly.length; ; i = (i + 1) % poly.length) {
+                poly1.push(poly[i]);
+                if (i === i2.edge) break;
+            }
+            poly1.push(i2.pt);
+            const poly2 = [i2.pt];
+            for (let i = (i2.edge + 1) % poly.length; ; i = (i + 1) % poly.length) {
+                poly2.push(poly[i]);
+                if (i === i1.edge) break;
+            }
+            poly2.push(i1.pt);
+            return [poly1, poly2].filter(p => p.length >= 3 && polygonArea(p) > 0.5);
+        }
+        function segmentIntersection(p1, p2, p3, p4) {
+            // Extend p1-p2 slightly so endpoint touches register cleanly
+            const dx = p2.x - p1.x;
+            const dy = p2.y - p1.y;
+            const a1 = { x: p1.x - dx * 0.01, y: p1.y - dy * 0.01 };
+            const a2 = { x: p2.x + dx * 0.01, y: p2.y + dy * 0.01 };
+            const denom = (p4.y - p3.y) * (a2.x - a1.x) - (p4.x - p3.x) * (a2.y - a1.y);
+            if (Math.abs(denom) < 1e-9) return null;
+            const ua = ((p4.x - p3.x) * (a1.y - p3.y) - (p4.y - p3.y) * (a1.x - p3.x)) / denom;
+            const ub = ((a2.x - a1.x) * (a1.y - p3.y) - (a2.y - a1.y) * (a1.x - p3.x)) / denom;
+            if (ua >= 0 && ua <= 1 && ub >= -1e-5 && ub <= 1 + 1e-5) {
+                return {
+                    pt: { x: p3.x + ub * (p4.x - p3.x), y: p3.y + ub * (p4.y - p3.y) },
+                    t: Math.max(0, Math.min(1, ub))
+                };
+            }
+            return null;
+        }
+        function computeSubPolygons() {
+            let pieces = [vertices.map(v => ({ ...v }))];
+            for (const cut of cutLines) {
+                const a = getPointOnEdge(cut.p1.edge, cut.p1.t);
+                const b = getPointOnEdge(cut.p2.edge, cut.p2.t);
+                const nextPieces = [];
+                for (const poly of pieces) {
+                    nextPieces.push(...splitPolygonByChord(poly, a, b));
+                }
+                pieces = nextPieces;
+            }
+            // Sort pieces left-to-right by centroid X
+            pieces.sort((a, b) => {
+                const cxA = a.reduce((s, p) => s + p.x, 0) / a.length;
+                const cxB = b.reduce((s, p) => s + p.x, 0) / b.length;
+                return cxA - cxB;
+            });
+            return pieces;
+        }
+        // Coordinate Transforms
+        function fitCamera() {
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width * devicePixelRatio;
+            canvas.height = rect.height * devicePixelRatio;
+            ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+            const xs = vertices.map(v => v.x);
+            const ys = vertices.map(v => v.y);
+            const minX = Math.min(...xs), maxX = Math.max(...xs);
+            const minY = Math.min(...ys), maxY = Math.max(...ys);
+            const pad = 75;
+            const w = rect.width - pad * 2;
+            const h = rect.height - pad * 2;
+            const spanX = Math.max(10, maxX - minX);
+            const spanY = Math.max(10, maxY - minY);
+            view.scale = Math.min(w / spanX, h / spanY);
+            view.offsetX = (rect.width - spanX * view.scale) / 2 - minX * view.scale;
+            view.offsetY = (rect.height + spanY * view.scale) / 2 + minY * view.scale;
+        }
+        const toScreen = pt => ({
+            x: view.offsetX + pt.x * view.scale,
+            y: view.offsetY - pt.y * view.scale
+        });
+        const toWorld = sx => ({
+            x: (sx.x - view.offsetX) / view.scale,
+            y: (view.offsetY - sx.y) / view.scale
+        });
+        // Drawing
+        function drawLabelPill(text, x, y, color = "#1e293b", bg = "rgba(255,255,255,0.92)") {
+            ctx.font = "600 12px -apple-system, BlinkMacSystemFont, sans-serif";
+            const metrics = ctx.measureText(text);
+            const padX = 6, padY = 3;
+            const w = metrics.width + padX * 2;
+            const h = 18;
+            ctx.fillStyle = bg;
+            ctx.strokeStyle = "rgba(148,163,184,0.45)";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.roundRect(x - w / 2, y - h / 2, w, h, 4);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = color;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(text, x, y + 0.5);
+        }
+        function render() {
+            const rect = canvas.getBoundingClientRect();
+            ctx.clearRect(0, 0, rect.width, rect.height);
+            // Subtle Grid
+            ctx.strokeStyle = "#f1f5f9";
+            ctx.lineWidth = 1;
+            const step = 25;
+            for (let x = 0; x < rect.width; x += step) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, rect.height); ctx.stroke();
+            }
+            for (let y = 0; y < rect.height; y += step) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(rect.width, y); ctx.stroke();
+            }
+            // Fill Sub-Polygons (NO area text inside canvas per requirement)
+            const subPolys = computeSubPolygons();
+            subPolys.forEach((poly, idx) => {
+                ctx.beginPath();
+                poly.forEach((pt, i) => {
+                    const s = toScreen(pt);
+                    if (i === 0) ctx.moveTo(s.x, s.y);
+                    else ctx.lineTo(s.x, s.y);
+                });
+                ctx.closePath();
+                ctx.fillStyle = PLOT_FILLS[idx % PLOT_FILLS.length];
+                ctx.fill();
+            });
+            // Outer Boundary Lines
+            ctx.beginPath();
+            vertices.forEach((v, i) => {
+                const s = toScreen(v);
+                if (i === 0) ctx.moveTo(s.x, s.y);
+                else ctx.lineTo(s.x, s.y);
+            });
+            ctx.closePath();
+            ctx.strokeStyle = "#0f172a";
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+            // Collect boundary splits from cut-lines
+            const n = vertices.length;
+            const edgeSplits = Array.from({ length: n }, () => []);
+            cutLines.forEach(cut => {
+                edgeSplits[cut.p1.edge].push(cut.p1.t);
+                edgeSplits[cut.p2.edge].push(cut.p2.t);
+            });
+            // Outer Boundary & Sub-Segment Dimension Labels
+            for (let i = 0; i < n; i++) {
+                const a = vertices[i];
+                const b = vertices[(i + 1) % n];
+                const fullLen = dist(a, b);
+                const splits = edgeSplits[i].sort((x, y) => x - y);
+                // Outward normal offset for outer labels
+                const sa = toScreen(a), sb = toScreen(b);
+                const edx = sb.x - sa.x, edy = sb.y - sa.y;
+                const elen = Math.hypot(edx, edy) || 1;
+                const nx = edy / elen, ny = -edx / elen;
+                if (splits.length === 0) {
+                    const mid = { x: (sa.x + sb.x) / 2 + nx * 18, y: (sa.y + sb.y) / 2 + ny * 18 };
+                    drawLabelPill(formatLen(fullLen), mid.x, mid.y, "#0f172a");
+                } else {
+                    // Draw each sub-segment measurement along the boundary
+                    const stops = [0, ...splits, 1];
+                    for (let k = 0; k < stops.length - 1; k++) {
+                        const t0 = stops[k], t1 = stops[k + 1];
+                        const segLen = fullLen * (t1 - t0);
+                        if (segLen < 0.2) continue;
+                        const midT = (t0 + t1) / 2;
+                        const sx = sa.x + edx * midT + nx * 18;
+                        const sy = sa.y + edy * midT + ny * 18;
+                        drawLabelPill(formatLen(segLen), sx, sy, "#0369a1", "rgba(240,249,255,0.95)");
+                    }
+                }
+            }
+            // Draw Cut-Lines (Numeric-only length label, no "Cut:" prefix)
+            cutLines.forEach(cut => {
+                const w1 = getPointOnEdge(cut.p1.edge, cut.p1.t);
+                const w2 = getPointOnEdge(cut.p2.edge, cut.p2.t);
+                const s1 = toScreen(w1);
+                const s2 = toScreen(w2);
+                ctx.beginPath();
+                ctx.moveTo(s1.x, s1.y);
+                ctx.lineTo(s2.x, s2.y);
+                ctx.strokeStyle = cut.color;
+                ctx.lineWidth = 2.5;
+                ctx.setLineDash([7, 5]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                // Numeric-only length tag
+                const cutLen = dist(w1, w2);
+                drawLabelPill(formatLen(cutLen), (s1.x + s2.x) / 2, (s1.y + s2.y) / 2, cut.color);
+                // Draggable endpoints
+                [s1, s2].forEach(pt => {
+                    ctx.beginPath();
+                    ctx.arc(pt.x, pt.y, 6, 0, Math.PI * 2);
+                    ctx.fillStyle = cut.color;
+                    ctx.fill();
+                    ctx.strokeStyle = "#fff";
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                });
+            });
+            // Draw Draggable Outer Vertices (No V1..Vn coordinate tags per requirement)
+            vertices.forEach(v => {
+                const s = toScreen(v);
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, 6.5, 0, Math.PI * 2);
+                ctx.fillStyle = "#0f172a";
+                ctx.fill();
+                ctx.strokeStyle = "#ffffff";
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            });
+            updateUI(subPolys);
+        }
+        function updateUI(subPolys) {
+            const totalSqFt = polygonArea(vertices);
+            const totalSqM = totalSqFt * SQFT_TO_SQM;
+            const totalCents = totalSqFt / SQFT_PER_CENT;
+            totalAreaReadout.textContent =
+                `${ totalSqFt.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) } sq ft | +
+                    ${ totalSqM.toFixed(2) } m² | ${ totalCents.toFixed(2) } Cents`;
+            // Legend Cards
+            legendGrid.innerHTML = "";
+            subPolys.forEach((poly, idx) => {
+                const sqFt = polygonArea(poly);
+                const sqM = sqFt * SQFT_TO_SQM;
+                const cents = sqFt / SQFT_PER_CENT;
+                const label = subPolys.length === 1 ? "Total Plot (Undivided)" : `Plot ${ idx + 1 }`;
+            const card = document.createElement("div");
+            card.className = "legend-card";
+            card.innerHTML = `<div class="swatch" style="background:${PLOT_FILLS[idx % PLOT_FILLS.length].replace("0.12", "0.75").replace("0.14", "0.75")}" ></div > <div class="legend-info"> <strong>${label}</strong> ${sqFt.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} sq ft • ${sqM.toFixed(2)} m² • <b>${cents.toFixed(2)} Cents</b> </div>`;
+            legendGrid.appendChild(card);
+        });
+        // Cut-Line List
+        if (cutLines.length === 0) {
+            cutList.innerHTML = <p style="color:var(--muted);font-size:0.84rem;margin:6px 0;"> No cut-lines active. Click <strong>+ Add Cut-Line</strong> to split the plot. </p>;
+        } else {
+            cutList.innerHTML = "";
+            cutLines.forEach((cut, idx) => {
+                const w1 = getPointOnEdge(cut.p1.edge, cut.p1.t);
+                const w2 = getPointOnEdge(cut.p2.edge, cut.p2.t);
+                const row = document.createElement("div");
+                row.className = "cut-item";
+                row.innerHTML = `<div class="cut-left"> <span class="swatch" style="background:${cut.color}"></span> <strong>Line ${idx + 1}:</strong> <span>${formatLen(dist(w1, w2))}</span> </div> <div class="cut-actions"> <button data-snap="${cut.id}">Snap 90°</button> <button class="danger" data-delcut="${cut.id}">Delete</button> </div>`;
+                cutList.appendChild(row);
+            });
+        }
+        // Boundary Table
+        sideCount.textContent = vertices.length;
+        document.querySelectorAll(".unit-label").forEach(el => (el.textContent = unit));
+        boundaryTableBody.innerHTML = "";
+        for (let i = 0; i < vertices.length; i++) {
+            const a = vertices[i];
+            const b = vertices[(i + 1) % vertices.length];
+            const lenFt = dist(a, b);
+            const dispVal = (unit === "ft" ? lenFt : lenFt * FT_TO_M).toFixed(2);
+            const tr = document.createElement("tr");
+            tr.innerHTML = `<td>Side ${i + 1}</td><td class="text-right">${dispVal}</td><td class="unit-label">${unit}</td>`;
+            boundaryTableBody.appendChild(tr);
+        }
+    }
+// Event Handlers
+unitSelect.addEventListener("change", e => {
+        unit = e.target.value;
+        render();
+    });
+    document.getElementById("resetBtn").addEventListener("click", () => {
+        vertices = JSON.parse(JSON.stringify(INITIAL_VERTICES));
+        cutLines = [];
+        fitCamera();
+        render();
+    });
+    document.getElementById("addCutBtn").addEventListener("click", () => {
+        const color = CUT_COLORS[(nextCutId - 1) % CUT_COLORS.length];
+        const topEdge = Math.min(3, vertices.length - 1);
+        const offset = ((nextCutId - 1) % 4) * 0.12;
+        cutLines.push({
+            id: nextCutId++,
+            color,
+            p1: { edge: 0, t: Math.min(0.85, 0.35 + offset) },
+            p2: { edge: topEdge, t: Math.max(0.15, 0.65 - offset) }
+        });
+        render();
+    });
+    cutList.addEventListener("click", e => {
+        const delId = e.target.getAttribute("data-delcut");
+        if (delId) {
+            cutLines = cutLines.filter(c => c.id !== Number(delId));
+            render();
+            return;
+        }
+        const snapId = e.target.getAttribute("data-snap");
+        if (snapId) {
+            const cut = cutLines.find(c => c.id === Number(snapId));
+            if (!cut) return;
+            // Snap perpendicular to p1's edge
+            const a = vertices[cut.p1.edge];
+            const b = vertices[(cut.p1.edge + 1) % vertices.length];
+            const pStart = getPointOnEdge(cut.p1.edge, cut.p1.t);
+            const dx = b.x - a.x, dy = b.y - a.y;
+            const perp = { x: -dy, y: dx };
+            const farPt = { x: pStart.x + perp.x * 100, y: pStart.y + perp.y * 100 };
+            const nearPt = { x: pStart.x - perp.x * 100, y: pStart.y - perp.y * 100 };
+            for (let i = 0; i < vertices.length; i++) {
+                if (i === cut.p1.edge) continue;
+                const hit = segmentIntersection(nearPt, farPt, vertices[i], vertices[(i + 1) % vertices.length]);
+                if (hit) {
+                    cut.p2 = { edge: i, t: Math.max(0.02, Math.min(0.98, hit.t)) };
+                    break;
+                }
+            }
+            render();
+        }
+    });
+    document.getElementById("addBoundaryBtn").addEventListener("click", () => {
+        // Split longest edge at midpoint
+        let longestIdx = 0, maxD = -1;
+        for (let i = 0; i < vertices.length; i++) {
+            const d = dist(vertices[i], vertices[(i + 1) % vertices.length]);
+            if (d > maxD) { maxD = d; longestIdx = i; }
+        }
+        const a = vertices[longestIdx];
+        const b = vertices[(longestIdx + 1) % vertices.length];
+        vertices.splice(longestIdx + 1, 0, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+        cutLines = [];
+        render();
+    });
+    boundaryTableBody.addEventListener("change", e => {
+        const edgeIdx = e.target.getAttribute("data-edge");
+        if (edgeIdx === null) return;
+        const idx = Number(edgeIdx);
+        const rawVal = parseFloat(e.target.value);
+        if (isNaN(rawVal) || rawVal <= 0) return;
+        const targetFt = unit === "ft" ? rawVal : rawVal / FT_TO_M;
+        const a = vertices[idx];
+        const nextIdx = (idx + 1) % vertices.length;
+        const b = vertices[nextIdx];
+        const curLen = dist(a, b) || 1;
+        const ratio = targetFt / curLen;
+        vertices[nextIdx] = {
+            x: a.x + (b.x - a.x) * ratio,
+            y: a.y + (b.y - a.y) * ratio
+        };
+        render();
+    });
+    boundaryTableBody.addEventListener("click", e => {
+        const delIdx = e.target.getAttribute("data-deledge");
+        if (delIdx !== null && vertices.length > 3) {
+            vertices.splice(Number(delIdx), 1);
+            cutLines = [];
+            render();
+        }
+    });
+    // Mouse / Pointer Dragging
+    function getPointerPos(evt) {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+        const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+        return { x: clientX - rect.left, y: clientY - rect.top };
+    }
+    function onDown(evt) {
+        const pos = getPointerPos(evt);
+        // Check cut-line endpoints first
+        for (const cut of cutLines) {
+            for (const end of ["p1", "p2"]) {
+                const s = toScreen(getPointOnEdge(cut[end].edge, cut[end].t));
+                if (Math.hypot(pos.x - s.x, pos.y - s.y) < 12) {
+                    dragging = { type: "cut", cutId: cut.id, end };
+                    return;
+                }
+            }
+        }
+        // Check outer vertices
+        for (let i = 0; i < vertices.length; i++) {
+            const s = toScreen(vertices[i]);
+            if (Math.hypot(pos.x - s.x, pos.y - s.y) < 12) {
+                dragging = { type: "vertex", index: i };
+                return;
+            }
+        }
+    }
+    function onMove(evt) {
+        if (!dragging) return;
+        evt.preventDefault();
+        const world = toWorld(getPointerPos(evt));
+        if (dragging.type === "vertex") {
+            vertices[dragging.index] = world;
+        } else if (dragging.type === "cut") {
+            const cut = cutLines.find(c => c.id === dragging.cutId);
+            if (cut) cut[dragging.end] = projectToPerimeter(world);
+        }
+        render();
+    }
+    function onUp() {
+        dragging = null;
+    }
+    canvas.addEventListener("mousedown", onDown);
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    canvas.addEventListener("touchstart", onDown, { passive: false });
+    window.addEventListener("touchmove", onMove, { passive: false });
+    window.addEventListener("touchend", onUp);
+    window.addEventListener("resize", () => { fitCamera(); render(); });
+    fitCamera();
+    render();
+}) ();
